@@ -91,7 +91,7 @@ module Invidious::PaidPromotion
 
   # Returns a copy of `items` with `paid_promotion` set on flagged
   # SearchVideo items. Never mutates the input (shared arrays exist).
-  def mark(items : Array(SearchItem)) : Array(SearchItem)
+  def mark(items : Array(T)) : Array(T) forall T
     ids = items.compact_map { |item| item.id if item.is_a?(SearchVideo) }
     return items if ids.empty?
 
@@ -102,15 +102,36 @@ module Invidious::PaidPromotion
       if item.is_a?(SearchVideo) && flags[item.id]?
         video = item
         video.paid_promotion = true
-        video.as(SearchItem)
+        video.as(T)
       else
         item
       end
     end
   end
 
-  # Other list types (e.g. subscription search results) pass through.
-  def mark(items)
-    return items
+  # ChannelVideo (Subscriptions, popular) can't carry a flag: its
+  # `to_tuple` feeds the positional channel_videos INSERT, so a new
+  # instance var would break it. Instead, routes put the flagged ids in
+  # `env` (for the cards) and use `prefix_titles` for API output.
+  def flagged_ids(items : Array(ChannelVideo)) : Array(String)
+    return [] of String if items.empty?
+
+    flags = lookup(items.map(&.id))
+    return flags.select { |_, flagged| flagged }.keys
+  end
+
+  # Copies (never mutates the input; the popular array is shared).
+  def prefix_titles(items : Array(ChannelVideo), flagged : Array(String)) : Array(ChannelVideo)
+    return items if flagged.empty?
+
+    return items.map do |item|
+      if flagged.includes?(item.id)
+        copy = item
+        copy.title = "[PAID PROMOTION] #{copy.title}"
+        copy
+      else
+        item
+      end
+    end
   end
 end

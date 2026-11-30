@@ -83,8 +83,13 @@ module Invidious::Routes::Search
       raw_item_count = items.size
       items = Invidious::Blacklist.filter(items, user.try &.as(User))
 
-      # zeus: mark "Includes paid promotion" videos
-      items = Invidious::PaidPromotion.mark(items)
+      # zeus: mark "Includes paid promotion" videos (subscription-search
+      # results are Array(ChannelVideo) and are tagged via env instead)
+      if items.is_a?(Array(ChannelVideo))
+        env.set "paid_promotion_ids", Invidious::PaidPromotion.flagged_ids(items)
+      else
+        items = Invidious::PaidPromotion.mark(items)
+      end
 
       # Pagination
       page_nav_html = Frontend::Pagination.nav_numeric(locale,

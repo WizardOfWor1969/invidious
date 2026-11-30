@@ -131,6 +131,11 @@ module Invidious::Routes::API::V1::Authenticated
 
     videos, notifications = Invidious::User::Users.get_subscription_feed(user, max_results, page)
 
+    # zeus: "[PAID PROMOTION] " title prefix (Playlet)
+    paid_ids = Invidious::PaidPromotion.flagged_ids(videos + notifications)
+    videos = Invidious::PaidPromotion.prefix_titles(videos, paid_ids)
+    notifications = Invidious::PaidPromotion.prefix_titles(notifications, paid_ids)
+
     JSON.build do |json|
       json.object do
         json.field "notifications" do

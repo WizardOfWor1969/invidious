@@ -13,6 +13,9 @@ module Invidious::Routes::API::V1::Feeds
       return Errors.error_json(500, ex)
     end
 
+    # zeus: mark "Includes paid promotion" videos (Playlet title prefix)
+    trending = Invidious::PaidPromotion.mark(trending)
+
     videos = JSON.build do |json|
       json.array do
         trending.each do |video|
@@ -34,9 +37,13 @@ module Invidious::Routes::API::V1::Feeds
       haltf env, 403, error_message
     end
 
+    # zeus: "[PAID PROMOTION] " title prefix (Playlet)
+    popular = popular_videos
+    popular = Invidious::PaidPromotion.prefix_titles(popular, Invidious::PaidPromotion.flagged_ids(popular))
+
     JSON.build do |json|
       json.array do
-        popular_videos.each do |video|
+        popular.each do |video|
           video.to_json(locale, json)
         end
       end
