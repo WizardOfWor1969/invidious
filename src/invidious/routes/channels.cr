@@ -56,6 +56,8 @@ module Invidious::Routes::Channels
         items, next_continuation = Channel::Tabs.get_60_videos(
           channel, continuation: continuation, sort_by: sort_by
         )
+        # zeus: mark "Includes paid promotion" videos
+        items = Invidious::PaidPromotion.mark(items)
       end
     end
 

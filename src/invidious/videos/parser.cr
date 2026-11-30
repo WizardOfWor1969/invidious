@@ -143,17 +143,31 @@ module Invidious::Videos::Parser
   # zeus: true when YouTube marks the video "Includes paid promotion".
   # The WEB watch page carries it as a top-level `paidContentOverlay`;
   # the IOS player reply carries it inside playerOverlayLayerRenderers
-  # (`paidContentOverlayElementRendererOptions`). Either counts. Any
-  # failure reads as "not flagged" and never breaks the video fetch.
-  def fetch_paid_promotion(video_id : String) : Bool
+  # (`paidContentOverlayElementRendererOptions`). Either counts.
+  # Returns nil when the lookup failed (so callers don't cache it).
+  def fetch_paid_promotion?(video_id : String) : Bool?
     client_config = YoutubeAPI::ClientConfig.new(client_type: YoutubeAPI::ClientType::IOS)
     response = YoutubeAPI.player_metadata(video_id, client_config)
+
+    if response.dig?("playabilityStatus", "status").try &.as_s != "OK"
+      return nil
+    end
 
     return true if response["paidContentOverlay"]?
     return response.to_json.includes?("paidContentOverlayElementRendererOptions")
   rescue ex
     LOGGER.warn("fetch_paid_promotion: [#{video_id}] #{ex.message}")
-    return false
+    return nil
+  end
+
+  # Watch-page variant: never breaks the video fetch, failure reads as
+  # "not flagged". Also refreshes the list-item cache.
+  def fetch_paid_promotion(video_id : String) : Bool
+    flagged = fetch_paid_promotion?(video_id)
+    return false if flagged.nil?
+
+    Invidious::PaidPromotion.store(video_id, flagged)
+    return flagged
   end
 
   def try_fetch_streaming_data(id : String, client_config : YoutubeAPI::ClientConfig) : Hash(String, JSON::Any)?

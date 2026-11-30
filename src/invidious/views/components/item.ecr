@@ -185,6 +185,11 @@
                 </div>
             </div>
 
+            <%- if item.is_a?(SearchVideo) && item.paid_promotion -%>
+            <div class="video-card-row">
+                <p class="paid-promotion-card" title="The creator declared that this video includes paid promotion">PAID PROMOTION</p>
+            </div>
+            <%- end -%>
             <div class="video-card-row">
                 <a href="<%= link_url %>"><p dir="auto"><%= HTML.escape(item.title) %></p></a>
             </div>

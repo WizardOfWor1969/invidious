@@ -167,6 +167,8 @@ module Invidious::Routes::API::V1::Channels
         videos, next_continuation = Channel::Tabs.get_60_videos(
           channel, continuation: continuation, sort_by: sort_by
         )
+        # zeus: mark "Includes paid promotion" videos (Playlet title prefix)
+        videos = Invidious::PaidPromotion.mark(videos)
       rescue ex
         return Errors.error_json(500, ex)
       end

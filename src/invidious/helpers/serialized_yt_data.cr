@@ -27,6 +27,10 @@ struct SearchVideo
   property author_thumbnail : String?
   property badges : VideoBadges
 
+  # zeus: set by Invidious::PaidPromotion.mark on search/channel listings.
+  @[DB::Field(ignore: true)]
+  property paid_promotion : Bool = false
+
   def to_xml(auto_generated, query_params, xml : XML::Builder)
     query_params["v"] = self.id
 
@@ -81,8 +85,10 @@ struct SearchVideo
   def to_json(locale : String?, json : JSON::Builder)
     json.object do
       json.field "type", "video"
-      json.field "title", self.title
+      # zeus: prefix for Playlet (only set on search/channel listings)
+      json.field "title", self.paid_promotion ? "[PAID PROMOTION] #{self.title}" : self.title
       json.field "videoId", self.id
+      json.field "paidPromotion", self.paid_promotion
 
       json.field "author", self.author
       json.field "authorId", self.ucid
