@@ -86,7 +86,7 @@ module Invidious::Routes::Search
       # zeus: mark "Includes paid promotion" videos (subscription-search
       # results are Array(ChannelVideo) and are tagged via env instead)
       if items.is_a?(Array(ChannelVideo))
-        env.set "paid_promotion_ids", Invidious::PaidPromotion.flagged_ids(items)
+        Invidious::PaidPromotion.set_env(env, Invidious::PaidPromotion.flagged(items))
       else
         items = Invidious::PaidPromotion.mark(items)
       end

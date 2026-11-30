@@ -31,6 +31,10 @@ struct SearchVideo
   @[DB::Field(ignore: true)]
   property paid_promotion : Bool = false
 
+  # zeus: "Made with AI", set by Invidious::PaidPromotion.mark too.
+  @[DB::Field(ignore: true)]
+  property ai_made : Bool = false
+
   def to_xml(auto_generated, query_params, xml : XML::Builder)
     query_params["v"] = self.id
 
@@ -86,9 +90,10 @@ struct SearchVideo
     json.object do
       json.field "type", "video"
       # zeus: prefix for Playlet (only set on search/channel listings)
-      json.field "title", self.paid_promotion ? "[PAID PROMOTION] #{self.title}" : self.title
+      json.field "title", Invidious::PaidPromotion.title_prefix(self.paid_promotion, self.ai_made) + self.title
       json.field "videoId", self.id
       json.field "paidPromotion", self.paid_promotion
+      json.field "aiMade", self.ai_made
 
       json.field "author", self.author
       json.field "authorId", self.ucid

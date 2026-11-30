@@ -186,9 +186,15 @@
             </div>
 
             <%- paid_ids = env.get?("paid_promotion_ids").try &.as(Array(String)) -%>
+            <%- ai_ids = env.get?("ai_made_ids").try &.as(Array(String)) -%>
             <%- if (item.is_a?(SearchVideo) && item.paid_promotion) || (item.is_a?(ChannelVideo) && paid_ids && paid_ids.includes?(item.id)) -%>
             <div class="video-card-row">
                 <p class="paid-promotion-card" title="The creator declared that this video includes paid promotion">PAID PROMOTION</p>
+            </div>
+            <%- end -%>
+            <%- if (item.is_a?(SearchVideo) && item.ai_made) || (item.is_a?(ChannelVideo) && ai_ids && ai_ids.includes?(item.id)) -%>
+            <div class="video-card-row">
+                <p class="ai-made-card" title="YouTube labels this video as altered or synthetic content">MADE WITH AI</p>
             </div>
             <%- end -%>
             <div class="video-card-row">
