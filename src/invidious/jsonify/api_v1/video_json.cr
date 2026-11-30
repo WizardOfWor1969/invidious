@@ -7,10 +7,15 @@ module Invidious::JSONify::APIv1
     json.object do
       json.field "type", video.video_type
 
-      # zeus: prefix AI-labelled videos so clients we don't control
-      # (e.g. Playlet on Roku) show the label. Per-video endpoint only;
-      # list/search items use other serializers and stay unprefixed.
-      json.field "title", video.ai_made ? "[AI] #{video.title}" : video.title
+      # zeus: prefix AI-labelled / paid-promotion videos so clients we
+      # don't control (e.g. Playlet on Roku) show the label. Per-video
+      # endpoint only; list/search items use other serializers and stay
+      # unprefixed.
+      title_prefix = ""
+      title_prefix += "[PAID PROMOTION] " if video.paid_promotion
+      title_prefix += "[AI] " if video.ai_made
+      json.field "title", title_prefix + video.title
+      json.field "paidPromotion", video.paid_promotion
       json.field "videoId", video.id
 
       json.field "error", video.info["reason"] if video.info["reason"]?

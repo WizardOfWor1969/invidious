@@ -103,6 +103,12 @@ we're going to need to do it here in order to allow for translations.
         <% end %>
     </h1>
 
+    <% if video.paid_promotion %>
+        <div class="paid-promotion-banner" title="The creator declared that this video includes paid promotion">
+            PAID PROMOTION
+        </div>
+    <% end %>
+
     <% if video.ai_made %>
         <div class="ai-made-banner">
             <span class="ai-made-badge" title="YouTube labels this video as altered or synthetic content">

@@ -470,6 +470,18 @@ module YoutubeAPI
     end
   end
 
+  # zeus: player request sent straight to YouTube (not via companion),
+  # used only for metadata that companion strips from its reply, such
+  # as the "Includes paid promotion" overlay. Streams are never used.
+  def player_metadata(video_id : String, client_config : ClientConfig)
+    data = {
+      "videoId" => video_id,
+      "context" => self.make_context(client_config, video_id),
+    }
+
+    return self._post_json("/youtubei/v1/player", data, client_config)
+  end
+
   ####################################################################
   # resolve_url(url, client_config?)
   #

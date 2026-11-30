@@ -973,3 +973,17 @@ h1, h2, h3, h4, h5, p,
   color: #fff;
   text-decoration: underline;
 }
+
+/* zeus: "PAID PROMOTION" banner on the watch page */
+.paid-promotion-banner {
+  display: block;
+  background-color: #d32f2f;
+  color: #fff;
+  font-size: 2em;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  text-align: center;
+  border-radius: 4px;
+  padding: 0.3em 0.5em;
+  margin: 0.3em 0 0.6em 0;
+}

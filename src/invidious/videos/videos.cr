@@ -307,6 +307,7 @@ struct Video
   getset_bool isFamilyFriendly
   getset_bool isListed
   getset_bool aiMade
+  getset_bool paidPromotion # zeus: "Includes paid promotion" flag
   predicate_bool upcoming, isUpcoming
 end
 
