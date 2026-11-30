@@ -29,7 +29,10 @@ module Invidious::Channel::Tabs
     continuation ||= make_initial_videos_ctoken(ucid, sort_by)
     initial_data = YoutubeAPI.browse(continuation: continuation)
 
-    return extract_items(initial_data, author, ucid)
+    items, next_continuation = extract_items(initial_data, author, ucid)
+    # zeus: remember members-only videos (channel refresh + channel pages)
+    Invidious::MembersOnly.record(items)
+    return items, next_continuation
   end
 
   def get_60_videos(channel : AboutChannel, *, continuation : String? = nil, sort_by = "newest")

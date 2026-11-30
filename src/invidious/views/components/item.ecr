@@ -185,6 +185,12 @@
                 </div>
             </div>
 
+            <%- members_ids = env.get?("members_only_ids").try &.as(Array(String)) -%>
+            <%- if (item.is_a?(SearchVideo) && item.members_only) || (item.is_a?(ChannelVideo) && !!members_ids.try(&.includes?(item.id))) -%>
+            <div class="video-card-row">
+                <p class="members-only-card" title="Only channel members can watch this video on YouTube; it can't be played here">MEMBERS ONLY</p>
+            </div>
+            <%- end -%>
             <%- paid_ids = env.get?("paid_promotion_ids").try &.as(Array(String)) -%>
             <%- ai_ids = env.get?("ai_made_ids").try &.as(Array(String)) -%>
             <%- sb_ids = env.get?("sponsorblock_ids").try &.as(Array(String)) -%>
