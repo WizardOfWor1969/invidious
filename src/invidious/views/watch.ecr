@@ -103,9 +103,10 @@ we're going to need to do it here in order to allow for translations.
         <% end %>
     </h1>
 
-    <% if video.paid_promotion %>
-        <div class="paid-promotion-banner" title="The creator declared that this video includes paid promotion">
+    <% if video.paid_promotion || video.sponsorblock_ads %>
+        <div class="paid-promotion-banner">
             PAID PROMOTION
+            <span class="paid-promotion-source"><%= Invidious::PaidPromotion.source_text(video.paid_promotion, video.sponsorblock_ads) %></span>
         </div>
     <% end %>
 

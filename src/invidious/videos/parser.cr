@@ -111,8 +111,27 @@ module Invidious::Videos::Parser
 
     # zeus: "Includes paid promotion" flag (creator-declared). Companion
     # strips it from its player reply, so ask YouTube's IOS client.
+    # Also ask SponsorBlock (in parallel) whether users reported ads.
     if playability_status == "OK"
+      sb_answer = ::Channel(Bool?).new(1)
+      spawn do
+        sb = begin
+          Invidious::PaidPromotion.sponsorblock_ads?(video_id)
+        rescue
+          nil
+        end
+        sb_answer.send(sb)
+      end
+
       params["paidPromotion"] = JSON::Any.new(self.fetch_paid_promotion(video_id, params["aiMade"]?.try &.as_bool?))
+
+      sponsorblock = select
+      when answer = sb_answer.receive
+        answer
+      when timeout(Invidious::SponsorBlock::TIMEOUT * 2)
+        nil
+      end
+      params["sponsorblockAds"] = JSON::Any.new(sponsorblock || false)
     end
 
     {"captions", "playabilityStatus", "playerConfig", "storyboards"}.each do |f|
