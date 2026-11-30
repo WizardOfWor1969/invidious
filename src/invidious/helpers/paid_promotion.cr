@@ -51,8 +51,10 @@ module Invidious::PaidPromotion
 
   # Ids of flagged videos in a ChannelVideo list. `paid` = YouTube's
   # flag, `sponsorblock` = ads reported on SponsorBlock; either one
-  # shows as PAID PROMOTION.
-  record Flagged, paid : Array(String), ai : Array(String), sponsorblock : Array(String) do
+  # shows as PAID PROMOTION. `members_only` = YouTube's "Members only"
+  # badge (see Invidious::MembersOnly).
+  record Flagged, paid : Array(String), ai : Array(String), sponsorblock : Array(String),
+    members_only : Array(String) = [] of String do
     def paid_promotion?(id : String) : Bool
       paid.includes?(id) || sponsorblock.includes?(id)
     end
@@ -224,11 +226,13 @@ module Invidious::PaidPromotion
   def flagged(items : Array(ChannelVideo)) : Flagged
     return Flagged.new([] of String, [] of String, [] of String) if items.empty?
 
-    flags = lookup(items.map(&.id))
+    ids = items.map(&.id)
+    flags = lookup(ids)
     return Flagged.new(
       flags.select { |_, f| f[0] == true }.keys,
       flags.select { |_, f| f[1] == true }.keys,
-      flags.select { |_, f| f[2] == true }.keys
+      flags.select { |_, f| f[2] == true }.keys,
+      Invidious::MembersOnly.ids(ids)
     )
   end
 
@@ -236,6 +240,7 @@ module Invidious::PaidPromotion
     env.set "paid_promotion_ids", flagged.paid
     env.set "ai_made_ids", flagged.ai
     env.set "sponsorblock_ids", flagged.sponsorblock
+    env.set "members_only_ids", flagged.members_only
   end
 
   # Subscriptions with hide_paid_promotion: drop flagged videos (the SQL
@@ -244,8 +249,14 @@ module Invidious::PaidPromotion
     return items.reject { |item| flagged.paid_promotion?(item.id) }
   end
 
-  def title_prefix(paid : Bool, ai : Bool) : String
+  # Subscriptions with hide_members_only (same two stages as above).
+  def reject_members_only(items : Array(ChannelVideo), flagged : Flagged) : Array(ChannelVideo)
+    return items.reject { |item| flagged.members_only.includes?(item.id) }
+  end
+
+  def title_prefix(paid : Bool, ai : Bool, members_only : Bool = false) : String
     prefix = ""
+    prefix += "[MEMBERS ONLY] " if members_only
     prefix += "[PAID PROMOTION] " if paid
     prefix += "[AI] " if ai
     return prefix
@@ -253,10 +264,10 @@ module Invidious::PaidPromotion
 
   # Copies (never mutates the input; the popular array is shared).
   def prefix_titles(items : Array(ChannelVideo), flagged : Flagged) : Array(ChannelVideo)
-    return items if flagged.paid.empty? && flagged.ai.empty? && flagged.sponsorblock.empty?
+    return items if flagged.paid.empty? && flagged.ai.empty? && flagged.sponsorblock.empty? && flagged.members_only.empty?
 
     return items.map do |item|
-      prefix = title_prefix(flagged.paid_promotion?(item.id), flagged.ai.includes?(item.id))
+      prefix = title_prefix(flagged.paid_promotion?(item.id), flagged.ai.includes?(item.id), flagged.members_only.includes?(item.id))
       if prefix.empty?
         item
       else

@@ -147,6 +147,10 @@ module Invidious::Routes::PreferencesRoute
     hide_paid_promotion ||= "off"
     hide_paid_promotion = hide_paid_promotion == "on"
 
+    hide_members_only = env.params.body["hide_members_only"]?.try &.as(String)
+    hide_members_only ||= "off"
+    hide_members_only = hide_members_only == "on"
+
     default_playlist = env.params.body["default_playlist"]?.try &.as(String)
 
     search_privacy = env.params.body["search_privacy"]?.try &.as(String)
@@ -184,6 +188,7 @@ module Invidious::Routes::PreferencesRoute
       thin_mode:                   thin_mode,
       unseen_only:                 unseen_only,
       hide_paid_promotion:         hide_paid_promotion,
+      hide_members_only:           hide_members_only,
       video_loop:                  video_loop,
       volume:                      volume,
       extend_desc:                 extend_desc,

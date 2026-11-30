@@ -55,6 +55,8 @@ struct Preferences
   # zeus: drop PAID PROMOTION videos (YouTube flag or SponsorBlock) from
   # the Subscriptions feeds only
   property hide_paid_promotion : Bool = CONFIG.default_user_preferences.hide_paid_promotion
+  # zeus: drop MEMBERS ONLY videos from the Subscriptions feeds only
+  property hide_members_only : Bool = CONFIG.default_user_preferences.hide_members_only
   property video_loop : Bool = CONFIG.default_user_preferences.video_loop
   property extend_desc : Bool = CONFIG.default_user_preferences.extend_desc
   property volume : Int32 = CONFIG.default_user_preferences.volume

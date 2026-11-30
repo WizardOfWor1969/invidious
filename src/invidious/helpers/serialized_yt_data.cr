@@ -39,6 +39,11 @@ struct SearchVideo
   @[DB::Field(ignore: true)]
   property sponsorblock_ads : Bool = false
 
+  # zeus: YouTube's "Members only" badge, set by the listing parsers
+  # (channel videos tab, search). Such videos can't be played here.
+  @[DB::Field(ignore: true)]
+  property members_only : Bool = false
+
   def to_xml(auto_generated, query_params, xml : XML::Builder)
     query_params["v"] = self.id
 
@@ -94,8 +99,9 @@ struct SearchVideo
     json.object do
       json.field "type", "video"
       # zeus: prefix for Playlet (only set on search/channel listings)
-      json.field "title", Invidious::PaidPromotion.title_prefix(self.paid_promotion || self.sponsorblock_ads, self.ai_made) + self.title
+      json.field "title", Invidious::PaidPromotion.title_prefix(self.paid_promotion || self.sponsorblock_ads, self.ai_made, self.members_only) + self.title
       json.field "videoId", self.id
+      json.field "membersOnly", self.members_only
       json.field "paidPromotion", self.paid_promotion || self.sponsorblock_ads
       json.field "paidPromotionSources", Invidious::PaidPromotion.sources(self.paid_promotion, self.sponsorblock_ads)
       json.field "aiMade", self.ai_made

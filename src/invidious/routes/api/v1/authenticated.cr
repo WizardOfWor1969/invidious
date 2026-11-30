@@ -137,6 +137,10 @@ module Invidious::Routes::API::V1::Authenticated
       videos = Invidious::PaidPromotion.reject_paid(videos, flagged)
       notifications = Invidious::PaidPromotion.reject_paid(notifications, flagged)
     end
+    if user.preferences.hide_members_only
+      videos = Invidious::PaidPromotion.reject_members_only(videos, flagged)
+      notifications = Invidious::PaidPromotion.reject_members_only(notifications, flagged)
+    end
     videos = Invidious::PaidPromotion.prefix_titles(videos, flagged)
     notifications = Invidious::PaidPromotion.prefix_titles(notifications, flagged)
 

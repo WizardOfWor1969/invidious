@@ -142,8 +142,11 @@ private module Parsers
 
       premiere_timestamp = item_contents.dig?("upcomingEventData", "startTime").try { |t| Time.unix(t.as_s.to_i64) }
       badges = VideoBadges::None
+      members_only = false
       item_contents["badges"]?.try &.as_a.each do |badge|
         b = badge["metadataBadgeRenderer"]
+        # zeus: MEMBERS ONLY tag
+        members_only = true if b["style"]?.try &.as_s == "BADGE_STYLE_TYPE_MEMBERS_ONLY"
         case b["label"]?.try &.as_s
         when "LIVE"
           badges |= VideoBadges::LiveNow
@@ -167,7 +170,7 @@ private module Parsers
         end
       end
 
-      SearchVideo.new({
+      video = SearchVideo.new({
         title:              title,
         id:                 video_id,
         author:             author,
@@ -181,6 +184,8 @@ private module Parsers
         author_thumbnail:   author_thumbnail,
         badges:             badges,
       })
+      video.members_only = members_only
+      return video
     end
 
     def self.parser_name
@@ -724,6 +729,7 @@ private module Parsers
         published = nil
         view_count_text = nil
         premiere_text = nil
+        members_only = false
         # Contains the views of the video and the published time of the video.
         if (metadata_rows = metadata.dig("metadata", "contentMetadataViewModel", "metadataRows").try &.as_a)
           metadata_rows.each do |row|
@@ -731,6 +737,8 @@ private module Parsers
             # This videos are not hidden from the channel videos list.
             badges = row.dig?("badges").try &.as_a
             if badges.try &.any? { |item| item.dig?("badgeViewModel", "badgeStyle").try &.as_s == "BADGE_MEMBERS_ONLY" }
+              # zeus: remember it (MEMBERS ONLY tag, Subscriptions hide option)
+              members_only = true
               next
             end
 
@@ -782,7 +790,7 @@ private module Parsers
         # that is airing right now (livestream or an already-started premiere).
         badges = (badge_style == "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE" || length == "LIVE") ? VideoBadges::LiveNow : VideoBadges::None
 
-        return SearchVideo.new({
+        video = SearchVideo.new({
           title:              title,
           id:                 video_id,
           author:             author_fallback.name,
@@ -796,6 +804,8 @@ private module Parsers
           author_thumbnail:   nil,
           badges:             badges,
         })
+        video.members_only = members_only
+        return video
         # If it's a playlist, it's content_type would be "LOCKUP_CONTENT_TYPE_PLAYLIST"
         # If it's a podcast, it's content_type would be "LOCKUP_CONTENT_TYPE_PODCAST"
         # Playlist and Podcasts structures are quite similar, so we can use the same logic

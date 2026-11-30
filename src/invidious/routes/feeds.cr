@@ -110,6 +110,10 @@ module Invidious::Routes::Feeds
       videos = Invidious::PaidPromotion.reject_paid(videos, flagged)
       notifications = Invidious::PaidPromotion.reject_paid(notifications, flagged)
     end
+    if user.preferences.hide_members_only
+      videos = Invidious::PaidPromotion.reject_members_only(videos, flagged)
+      notifications = Invidious::PaidPromotion.reject_members_only(notifications, flagged)
+    end
 
     if CONFIG.enable_user_notifications
       # "updated" here is used for delivering new notifications, so if
