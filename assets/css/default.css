@@ -987,3 +987,16 @@ h1, h2, h3, h4, h5, p,
   padding: 0.3em 0.5em;
   margin: 0.3em 0 0.6em 0;
 }
+
+/* zeus: "PAID PROMOTION" tag on search / channel video cards */
+.paid-promotion-card {
+  display: block;
+  background-color: #d32f2f;
+  color: #fff;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  text-align: center;
+  border-radius: 3px;
+  padding: 2px 6px;
+  margin: 4px 0;
+}

@@ -12,6 +12,8 @@ module Invidious::Routes::API::V1::Search
       if query.requires_age_verification?
         return Errors.error_json(400, "Youtube requires age verification for this search. Try rephrasing your search query to get results.")
       end
+      # zeus: mark "Includes paid promotion" videos (Playlet title prefix)
+      search_results = Invidious::PaidPromotion.mark(search_results)
     rescue ex
       return Errors.error_json(400, ex)
     end

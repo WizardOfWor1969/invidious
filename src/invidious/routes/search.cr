@@ -83,6 +83,9 @@ module Invidious::Routes::Search
       raw_item_count = items.size
       items = Invidious::Blacklist.filter(items, user.try &.as(User))
 
+      # zeus: mark "Includes paid promotion" videos
+      items = Invidious::PaidPromotion.mark(items)
+
       # Pagination
       page_nav_html = Frontend::Pagination.nav_numeric(locale,
         base_url: "/search?#{query.to_http_params}",
