@@ -103,6 +103,24 @@ we're going to need to do it here in order to allow for translations.
         <% end %>
     </h1>
 
+    <% if video.ai_made %>
+        <div class="ai-made-banner">
+            <span class="ai-made-badge" title="YouTube labels this video as altered or synthetic content">
+                <i class="icon ion-md-warning"></i>&nbsp;Made with AI
+                (<a href="https://support.google.com/youtube/answer/15447836" target="_blank" rel="noopener noreferrer">YouTube label</a>)
+            </span>
+            <% ai_bl_user = env.get?("user").try &.as(User) %>
+            <% if ai_bl_user && !video.ucid.empty? && !ai_bl_user.blacklist.includes?(video.ucid) %>
+                <form style="display:inline" action="/subscription_ajax?action=blacklist_channel&c=<%= video.ucid %>&referer=<%= env.get("current_page") %>" method="post">
+                    <input type="hidden" name="csrf_token" value="<%= HTML.escape(env.get?("csrf_token").try &.as(String) || "") %>">
+                    <button type="submit" class="pure-button ai-made-blacklist" title="Blacklist this channel">
+                        <i class="icon ion-md-close-circle"></i>&nbsp;Blacklist this channel
+                    </button>
+                </form>
+            <% end %>
+        </div>
+    <% end %>
+
     <% if !video.is_listed %>
         <h3>
             <i class="icon ion-ios-unlock"></i> <%= I18n.translate(locale, "Unlisted") %>

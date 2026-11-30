@@ -952,3 +952,28 @@ h1, h2, h3, h4, h5, p,
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* zeus: "Made with AI" banner on the watch page */
+.ai-made-banner {
+  margin: 0.3em 0 0.6em 0;
+}
+
+.ai-made-badge {
+  display: inline-block;
+  background-color: #c62828;
+  color: #fff;
+  border-radius: 3px;
+  padding: 4px 10px;
+  font-weight: bold;
+  margin-right: 0.5em;
+}
+
+.ai-made-badge a,
+.ai-made-badge a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.ai-made-blacklist {
+  padding: 4px 10px;
+}
