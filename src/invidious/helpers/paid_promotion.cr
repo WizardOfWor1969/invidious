@@ -238,6 +238,12 @@ module Invidious::PaidPromotion
     env.set "sponsorblock_ids", flagged.sponsorblock
   end
 
+  # Subscriptions with hide_paid_promotion: drop flagged videos (the SQL
+  # in get_subscription_feed already skipped the ones cached before).
+  def reject_paid(items : Array(ChannelVideo), flagged : Flagged) : Array(ChannelVideo)
+    return items.reject { |item| flagged.paid_promotion?(item.id) }
+  end
+
   def title_prefix(paid : Bool, ai : Bool) : String
     prefix = ""
     prefix += "[PAID PROMOTION] " if paid
