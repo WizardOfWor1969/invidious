@@ -133,6 +133,10 @@ module Invidious::Routes::API::V1::Authenticated
 
     # zeus: "[PAID PROMOTION] " title prefix (Playlet)
     flagged = Invidious::PaidPromotion.flagged(videos + notifications)
+    if user.preferences.hide_paid_promotion
+      videos = Invidious::PaidPromotion.reject_paid(videos, flagged)
+      notifications = Invidious::PaidPromotion.reject_paid(notifications, flagged)
+    end
     videos = Invidious::PaidPromotion.prefix_titles(videos, flagged)
     notifications = Invidious::PaidPromotion.prefix_titles(notifications, flagged)
 

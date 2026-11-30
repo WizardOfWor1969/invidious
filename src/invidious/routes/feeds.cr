@@ -104,7 +104,12 @@ module Invidious::Routes::Feeds
 
     # zeus: tag "Includes paid promotion" videos (notifications are a
     # subset of the same channel_videos rows)
-    Invidious::PaidPromotion.set_env(env, Invidious::PaidPromotion.flagged(videos + notifications))
+    flagged = Invidious::PaidPromotion.flagged(videos + notifications)
+    Invidious::PaidPromotion.set_env(env, flagged)
+    if user.preferences.hide_paid_promotion
+      videos = Invidious::PaidPromotion.reject_paid(videos, flagged)
+      notifications = Invidious::PaidPromotion.reject_paid(notifications, flagged)
+    end
 
     if CONFIG.enable_user_notifications
       # "updated" here is used for delivering new notifications, so if

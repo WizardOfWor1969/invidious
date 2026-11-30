@@ -52,6 +52,9 @@ struct Preferences
   property speed : Float32 = CONFIG.default_user_preferences.speed
   property thin_mode : Bool = CONFIG.default_user_preferences.thin_mode
   property unseen_only : Bool = CONFIG.default_user_preferences.unseen_only
+  # zeus: drop PAID PROMOTION videos (YouTube flag or SponsorBlock) from
+  # the Subscriptions feeds only
+  property hide_paid_promotion : Bool = CONFIG.default_user_preferences.hide_paid_promotion
   property video_loop : Bool = CONFIG.default_user_preferences.video_loop
   property extend_desc : Bool = CONFIG.default_user_preferences.extend_desc
   property volume : Int32 = CONFIG.default_user_preferences.volume

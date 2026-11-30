@@ -143,6 +143,10 @@ module Invidious::Routes::PreferencesRoute
     notifications_only ||= "off"
     notifications_only = notifications_only == "on"
 
+    hide_paid_promotion = env.params.body["hide_paid_promotion"]?.try &.as(String)
+    hide_paid_promotion ||= "off"
+    hide_paid_promotion = hide_paid_promotion == "on"
+
     default_playlist = env.params.body["default_playlist"]?.try &.as(String)
 
     search_privacy = env.params.body["search_privacy"]?.try &.as(String)
@@ -179,6 +183,7 @@ module Invidious::Routes::PreferencesRoute
       speed:                       speed,
       thin_mode:                   thin_mode,
       unseen_only:                 unseen_only,
+      hide_paid_promotion:         hide_paid_promotion,
       video_loop:                  video_loop,
       volume:                      volume,
       extend_desc:                 extend_desc,
