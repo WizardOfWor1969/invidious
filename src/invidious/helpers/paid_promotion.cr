@@ -4,13 +4,20 @@
 #   - paid: `Videos::Parser.fetch_paid_promotion?` (IOS /player)
 #   - AI:   `Videos::Parser.fetch_ai_made?` (WEB /next, field-masked
 #           to the title badges, ~500 bytes)
-# and both answers are cached in `paid_promotion_cache` (columns
-# `flagged` = paid, `ai_made`; NULL = not known yet).
+#   - SponsorBlock ad reports: `Invidious::SponsorBlock.ads?` (shown
+#           as PAID PROMOTION too)
+# and the answers are cached in `paid_promotion_cache` (columns
+# `flagged` = paid, `ai_made`, `sponsorblock`; NULL = not known yet).
 module Invidious::PaidPromotion
   extend self
 
   # How long a cached answer is trusted.
   CACHE_TTL = 7.days
+
+  # "No ads reported" by SponsorBlock goes stale quickly: segments are
+  # often submitted in the days after upload. Positive answers use
+  # CACHE_TTL.
+  SPONSORBLOCK_NEGATIVE_TTL = 1.day
 
   # Parallel lookups per page render.
   CONCURRENCY = 12
@@ -39,24 +46,55 @@ module Invidious::PaidPromotion
       pausing paid-promotion lookups for #{BOT_CHECK_BACKOFF.total_minutes.to_i} minutes")
   end
 
-  # {paid, ai}; nil = unknown
-  alias Flags = {Bool?, Bool?}
+  # {paid (YouTube), ai, sponsorblock}; nil = unknown
+  alias Flags = {Bool?, Bool?, Bool?}
 
-  # Ids of flagged videos in a ChannelVideo list.
-  record Flagged, paid : Array(String), ai : Array(String)
+  # Ids of flagged videos in a ChannelVideo list. `paid` = YouTube's
+  # flag, `sponsorblock` = ads reported on SponsorBlock; either one
+  # shows as PAID PROMOTION.
+  record Flagged, paid : Array(String), ai : Array(String), sponsorblock : Array(String) do
+    def paid_promotion?(id : String) : Bool
+      paid.includes?(id) || sponsorblock.includes?(id)
+    end
+  end
+
+  # Shown under the banner / in tooltips.
+  def source_text(youtube : Bool, sponsorblock : Bool) : String
+    if youtube && sponsorblock
+      "Flagged by YouTube and reported on SponsorBlock"
+    elsif sponsorblock
+      "Ads reported on SponsorBlock"
+    else
+      "The creator declared that this video includes paid promotion"
+    end
+  end
+
+  # For the API: which sources flagged the video.
+  def sources(youtube : Bool, sponsorblock : Bool) : Array(String)
+    result = [] of String
+    result << "youtube" if youtube
+    result << "sponsorblock" if sponsorblock
+    return result
+  end
 
   def cached(ids : Array(String)) : Hash(String, Flags)
     result = {} of String => Flags
     return result if ids.empty?
 
+    # Stale columns read as NULL, so only they get looked up again.
     PG_DB.query_each(
-      "SELECT id, flagged, ai_made FROM paid_promotion_cache WHERE id = ANY($1) AND checked > $2",
-      ids, Time.utc - CACHE_TTL
+      "SELECT id, \
+         CASE WHEN checked > $2 THEN flagged END, \
+         CASE WHEN checked > $2 THEN ai_made END, \
+         CASE WHEN sponsorblock_checked > (CASE WHEN sponsorblock THEN $2 ELSE $3 END) THEN sponsorblock END \
+       FROM paid_promotion_cache WHERE id = ANY($1)",
+      ids, Time.utc - CACHE_TTL, Time.utc - SPONSORBLOCK_NEGATIVE_TTL
     ) do |rs|
       id = rs.read(String)
       paid = rs.read(Bool?)
       ai = rs.read(Bool?)
-      result[id] = {paid, ai}
+      sb = rs.read(Bool?)
+      result[id] = {paid, ai, sb}
     end
 
     return result
@@ -65,20 +103,41 @@ module Invidious::PaidPromotion
     return {} of String => Flags
   end
 
-  # Unknown (nil) values never overwrite a known one.
-  def store(id : String, paid : Bool?, ai : Bool?)
-    return if paid.nil? && ai.nil?
+  # Unknown (nil) values never overwrite a known one. `checked` dates
+  # the YouTube flags, `sponsorblock_checked` the SponsorBlock answer;
+  # each is only bumped when its value(s) were looked up.
+  def store(id : String, paid : Bool?, ai : Bool?, sponsorblock : Bool? = nil)
+    return if paid.nil? && ai.nil? && sponsorblock.nil?
+
+    now = Time.utc
+    youtube_checked = (paid.nil? && ai.nil?) ? Time::UNIX_EPOCH : now
+    sb_checked = sponsorblock.nil? ? nil : now
 
     PG_DB.exec(
-      "INSERT INTO paid_promotion_cache (id, flagged, ai_made, checked) VALUES ($1, $2, $3, $4) \
+      "INSERT INTO paid_promotion_cache (id, flagged, ai_made, checked, sponsorblock, sponsorblock_checked) \
+       VALUES ($1, $2, $3, $4, $5, $6) \
        ON CONFLICT (id) DO UPDATE SET \
-         flagged = COALESCE($2, paid_promotion_cache.flagged), \
-         ai_made = COALESCE($3, paid_promotion_cache.ai_made), \
-         checked = $4",
-      id, paid, ai, Time.utc
+         flagged = COALESCE(EXCLUDED.flagged, paid_promotion_cache.flagged), \
+         ai_made = COALESCE(EXCLUDED.ai_made, paid_promotion_cache.ai_made), \
+         checked = CASE WHEN EXCLUDED.flagged IS NULL AND EXCLUDED.ai_made IS NULL \
+                   THEN paid_promotion_cache.checked ELSE EXCLUDED.checked END, \
+         sponsorblock = COALESCE(EXCLUDED.sponsorblock, paid_promotion_cache.sponsorblock), \
+         sponsorblock_checked = COALESCE(EXCLUDED.sponsorblock_checked, paid_promotion_cache.sponsorblock_checked)",
+      id, paid, ai, youtube_checked, sponsorblock, sb_checked
     )
   rescue ex
     LOGGER.warn("PaidPromotion.store: [#{id}] #{ex.message}")
+  end
+
+  # Watch page: the SponsorBlock answer from the cache, else a fresh
+  # lookup (stored). nil = unknown.
+  def sponsorblock_ads?(id : String) : Bool?
+    cached_sb = cached([id])[id]?.try &.[2]
+    return cached_sb unless cached_sb.nil?
+
+    sb = Invidious::SponsorBlock.ads?(id)
+    store(id, nil, nil, sb)
+    return sb
   end
 
   # Returns the known flags for `ids`. Failed or unfinished lookups are
@@ -89,7 +148,7 @@ module Invidious::PaidPromotion
 
     missing = ids.reject do |id|
       flags = result[id]?
-      flags && !flags[0].nil? && !flags[1].nil?
+      flags && !flags[0].nil? && !flags[1].nil? && !flags[2].nil?
     end
     return result if missing.empty?
 
@@ -105,11 +164,14 @@ module Invidious::PaidPromotion
     Math.min(CONCURRENCY, missing.size).times do
       spawn do
         while id = queue.receive?
-          old_paid, old_ai = known[id]? || {nil, nil}
-          paid = old_paid.nil? ? Invidious::Videos::Parser.fetch_paid_promotion?(id) : old_paid
-          ai = old_ai.nil? ? Invidious::Videos::Parser.fetch_ai_made?(id) : old_ai
-          store(id, paid, ai)
-          done.send({id, {paid, ai}})
+          old_paid, old_ai, old_sb = known[id]? || {nil, nil, nil}
+          paid = old_paid.nil? ? Invidious::Videos::Parser.fetch_paid_promotion?(id) : nil
+          ai = old_ai.nil? ? Invidious::Videos::Parser.fetch_ai_made?(id) : nil
+          sb = old_sb.nil? ? Invidious::SponsorBlock.ads?(id) : nil
+          # Only freshly looked-up values are stored (keeps each
+          # column's timestamp honest).
+          store(id, paid, ai, sb)
+          done.send({id, {paid.nil? ? old_paid : paid, ai.nil? ? old_ai : ai, sb.nil? ? old_sb : sb}})
         end
       end
     end
@@ -139,13 +201,14 @@ module Invidious::PaidPromotion
     return items if ids.empty?
 
     flags = lookup(ids)
-    return items if flags.values.none? { |f| f[0] == true || f[1] == true }
+    return items if flags.values.none? { |f| f[0] == true || f[1] == true || f[2] == true }
 
     return items.map do |item|
       if item.is_a?(SearchVideo) && (f = flags[item.id]?)
         video = item
         video.paid_promotion = (f[0] == true)
         video.ai_made = (f[1] == true)
+        video.sponsorblock_ads = (f[2] == true)
         video.as(T)
       else
         item
@@ -159,18 +222,20 @@ module Invidious::PaidPromotion
   # `env` (for the cards, see `set_env`) and use `prefix_titles` for
   # API output.
   def flagged(items : Array(ChannelVideo)) : Flagged
-    return Flagged.new([] of String, [] of String) if items.empty?
+    return Flagged.new([] of String, [] of String, [] of String) if items.empty?
 
     flags = lookup(items.map(&.id))
     return Flagged.new(
       flags.select { |_, f| f[0] == true }.keys,
-      flags.select { |_, f| f[1] == true }.keys
+      flags.select { |_, f| f[1] == true }.keys,
+      flags.select { |_, f| f[2] == true }.keys
     )
   end
 
   def set_env(env, flagged : Flagged)
     env.set "paid_promotion_ids", flagged.paid
     env.set "ai_made_ids", flagged.ai
+    env.set "sponsorblock_ids", flagged.sponsorblock
   end
 
   def title_prefix(paid : Bool, ai : Bool) : String
@@ -182,10 +247,10 @@ module Invidious::PaidPromotion
 
   # Copies (never mutates the input; the popular array is shared).
   def prefix_titles(items : Array(ChannelVideo), flagged : Flagged) : Array(ChannelVideo)
-    return items if flagged.paid.empty? && flagged.ai.empty?
+    return items if flagged.paid.empty? && flagged.ai.empty? && flagged.sponsorblock.empty?
 
     return items.map do |item|
-      prefix = title_prefix(flagged.paid.includes?(item.id), flagged.ai.includes?(item.id))
+      prefix = title_prefix(flagged.paid_promotion?(item.id), flagged.ai.includes?(item.id))
       if prefix.empty?
         item
       else

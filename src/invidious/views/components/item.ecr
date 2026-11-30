@@ -187,9 +187,12 @@
 
             <%- paid_ids = env.get?("paid_promotion_ids").try &.as(Array(String)) -%>
             <%- ai_ids = env.get?("ai_made_ids").try &.as(Array(String)) -%>
-            <%- if (item.is_a?(SearchVideo) && item.paid_promotion) || (item.is_a?(ChannelVideo) && paid_ids && paid_ids.includes?(item.id)) -%>
+            <%- sb_ids = env.get?("sponsorblock_ids").try &.as(Array(String)) -%>
+            <%- paid_yt = (item.is_a?(SearchVideo) && item.paid_promotion) || (item.is_a?(ChannelVideo) && !!paid_ids.try(&.includes?(item.id))) -%>
+            <%- paid_sb = (item.is_a?(SearchVideo) && item.sponsorblock_ads) || (item.is_a?(ChannelVideo) && !!sb_ids.try(&.includes?(item.id))) -%>
+            <%- if paid_yt || paid_sb -%>
             <div class="video-card-row">
-                <p class="paid-promotion-card" title="The creator declared that this video includes paid promotion">PAID PROMOTION</p>
+                <p class="paid-promotion-card" title="<%= Invidious::PaidPromotion.source_text(paid_yt, paid_sb) %>">PAID PROMOTION</p>
             </div>
             <%- end -%>
             <%- if (item.is_a?(SearchVideo) && item.ai_made) || (item.is_a?(ChannelVideo) && ai_ids && ai_ids.includes?(item.id)) -%>

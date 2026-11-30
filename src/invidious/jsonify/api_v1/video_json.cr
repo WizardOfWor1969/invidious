@@ -11,11 +11,10 @@ module Invidious::JSONify::APIv1
       # don't control (e.g. Playlet on Roku) show the label. Per-video
       # endpoint only; list/search items use other serializers and stay
       # unprefixed.
-      title_prefix = ""
-      title_prefix += "[PAID PROMOTION] " if video.paid_promotion
-      title_prefix += "[AI] " if video.ai_made
-      json.field "title", title_prefix + video.title
-      json.field "paidPromotion", video.paid_promotion
+      paid = video.paid_promotion || video.sponsorblock_ads
+      json.field "title", Invidious::PaidPromotion.title_prefix(paid, video.ai_made) + video.title
+      json.field "paidPromotion", paid
+      json.field "paidPromotionSources", Invidious::PaidPromotion.sources(video.paid_promotion, video.sponsorblock_ads)
       json.field "videoId", video.id
 
       json.field "error", video.info["reason"] if video.info["reason"]?

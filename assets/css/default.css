@@ -988,6 +988,14 @@ h1, h2, h3, h4, h5, p,
   margin: 0.3em 0 0.6em 0;
 }
 
+/* zeus: which source flagged it (YouTube / SponsorBlock) */
+.paid-promotion-source {
+  display: block;
+  font-size: 0.4em;
+  font-weight: normal;
+  letter-spacing: normal;
+}
+
 /* zeus: "PAID PROMOTION" tag on search / channel video cards */
 .paid-promotion-card {
   display: block;
