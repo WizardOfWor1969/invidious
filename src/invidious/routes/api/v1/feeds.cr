@@ -39,7 +39,7 @@ module Invidious::Routes::API::V1::Feeds
 
     # zeus: "[PAID PROMOTION] " title prefix (Playlet)
     popular = popular_videos
-    popular = Invidious::PaidPromotion.prefix_titles(popular, Invidious::PaidPromotion.flagged_ids(popular))
+    popular = Invidious::PaidPromotion.prefix_titles(popular, Invidious::PaidPromotion.flagged(popular))
 
     JSON.build do |json|
       json.array do

@@ -112,7 +112,7 @@ module Invidious::Videos::Parser
     # zeus: "Includes paid promotion" flag (creator-declared). Companion
     # strips it from its player reply, so ask YouTube's IOS client.
     if playability_status == "OK"
-      params["paidPromotion"] = JSON::Any.new(self.fetch_paid_promotion(video_id))
+      params["paidPromotion"] = JSON::Any.new(self.fetch_paid_promotion(video_id, params["aiMade"]?.try &.as_bool?))
     end
 
     {"captions", "playabilityStatus", "playerConfig", "storyboards"}.each do |f|
@@ -146,10 +146,19 @@ module Invidious::Videos::Parser
   # (`paidContentOverlayElementRendererOptions`). Either counts.
   # Returns nil when the lookup failed (so callers don't cache it).
   def fetch_paid_promotion?(video_id : String) : Bool?
+    return nil if Invidious::PaidPromotion.paid_paused?
+
     client_config = YoutubeAPI::ClientConfig.new(client_type: YoutubeAPI::ClientType::IOS)
     response = YoutubeAPI.player_metadata(video_id, client_config)
 
-    if response.dig?("playabilityStatus", "status").try &.as_s != "OK"
+    status = response.dig?("playabilityStatus", "status").try &.as_s
+    if status != "OK"
+      reason = response.dig?("playabilityStatus", "reason").try &.as_s || ""
+      if reason.includes?("not a bot")
+        Invidious::PaidPromotion.report_bot_check(video_id, reason)
+      else
+        LOGGER.debug("fetch_paid_promotion: [#{video_id}] #{status}: #{reason}")
+      end
       return nil
     end
 
@@ -161,13 +170,27 @@ module Invidious::Videos::Parser
   end
 
   # Watch-page variant: never breaks the video fetch, failure reads as
-  # "not flagged". Also refreshes the list-item cache.
-  def fetch_paid_promotion(video_id : String) : Bool
+  # "not flagged". Also refreshes the list-item cache (with the AI flag
+  # the watch page already parsed).
+  def fetch_paid_promotion(video_id : String, ai_made : Bool? = nil) : Bool
     flagged = fetch_paid_promotion?(video_id)
-    return false if flagged.nil?
+    Invidious::PaidPromotion.store(video_id, flagged, ai_made)
+    return flagged || false
+  end
 
-    Invidious::PaidPromotion.store(video_id, flagged)
-    return flagged
+  # zeus: true when YouTube shows the "AI" badge by the title (same test
+  # as upstream's `ai_made` in parse_video_info). nil on failure.
+  def fetch_ai_made?(video_id : String) : Bool?
+    response = YoutubeAPI.next_title_badges(video_id)
+    badges = response.dig?(
+      "contents", "twoColumnWatchNextResults", "results", "results", "contents"
+    ).try &.as_a.compact_map(&.dig?("videoPrimaryInfoRenderer", "badges")).first?
+
+    return false if badges.nil?
+    return badges.as_a.any? { |badge| badge.dig?("metadataBadgeRenderer", "label").try(&.as_s) == "AI" }
+  rescue ex
+    LOGGER.warn("fetch_ai_made: [#{video_id}] #{ex.message}")
+    return nil
   end
 
   def try_fetch_streaming_data(id : String, client_config : YoutubeAPI::ClientConfig) : Hash(String, JSON::Any)?

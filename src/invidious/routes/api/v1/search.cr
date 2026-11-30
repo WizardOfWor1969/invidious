@@ -14,7 +14,7 @@ module Invidious::Routes::API::V1::Search
       end
       # zeus: mark "Includes paid promotion" videos (Playlet title prefix)
       if search_results.is_a?(Array(ChannelVideo))
-        search_results = Invidious::PaidPromotion.prefix_titles(search_results, Invidious::PaidPromotion.flagged_ids(search_results))
+        search_results = Invidious::PaidPromotion.prefix_titles(search_results, Invidious::PaidPromotion.flagged(search_results))
       else
         search_results = Invidious::PaidPromotion.mark(search_results)
       end

@@ -1000,3 +1000,17 @@ h1, h2, h3, h4, h5, p,
   padding: 2px 6px;
   margin: 4px 0;
 }
+
+/* zeus: "MADE WITH AI" tag on listing cards (same colour as the
+   watch-page AI badge) */
+.ai-made-card {
+  display: block;
+  background-color: #c62828;
+  color: #fff;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  text-align: center;
+  border-radius: 3px;
+  padding: 2px 6px;
+  margin: 4px 0;
+}

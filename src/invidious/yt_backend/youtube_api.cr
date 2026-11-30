@@ -482,6 +482,21 @@ module YoutubeAPI
     return self._post_json("/youtubei/v1/player", data, client_config)
   end
 
+  # zeus: /next trimmed by an X-Goog-FieldMask to the title badges
+  # (where YouTube puts the "AI" badge): ~500 bytes instead of ~350 KB.
+  def next_title_badges(video_id : String)
+    client_config = ClientConfig.new(client_type: ClientType::Web)
+    data = {
+      "videoId" => video_id,
+      "context" => self.make_context(client_config, video_id),
+    }
+    headers = HTTP::Headers{
+      "X-Goog-FieldMask" => "contents.twoColumnWatchNextResults.results.results.contents.videoPrimaryInfoRenderer.badges",
+    }
+
+    return self._post_json("/youtubei/v1/next", data, client_config, headers)
+  end
+
   ####################################################################
   # resolve_url(url, client_config?)
   #
@@ -585,6 +600,7 @@ module YoutubeAPI
     endpoint : String,
     data : Hash,
     client_config : ClientConfig?,
+    extra_headers : HTTP::Headers? = nil, # zeus
   ) : Hash(String, JSON::Any)
     # Use the default client config if nil is passed
     client_config ||= DEFAULT_CLIENT_CONFIG
@@ -611,6 +627,8 @@ module YoutubeAPI
     if user_agent = client_config.user_agent
       headers["User-Agent"] = user_agent
     end
+
+    extra_headers.try &.each { |key, values| headers[key] = values }
 
     # Logging
     LOGGER.debug("YoutubeAPI: Using endpoint: \"#{endpoint}\"")
