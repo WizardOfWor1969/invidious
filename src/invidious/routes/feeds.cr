@@ -37,6 +37,8 @@ module Invidious::Routes::Feeds
     if CONFIG.popular_enabled
       user = env.get?("user").try &.as(User)
       popular = Invidious::Blacklist.filter(popular_videos, user)
+      # zeus: tag "Includes paid promotion" videos
+      env.set "paid_promotion_ids", Invidious::PaidPromotion.flagged_ids(popular)
       templated "feeds/popular"
     else
       message = I18n.translate(locale, "The Popular feed has been disabled by the administrator.")
@@ -62,6 +64,8 @@ module Invidious::Routes::Feeds
 
     user = env.get?("user").try &.as(User)
     trending = Invidious::Blacklist.filter(trending, user)
+    # zeus: tag "Includes paid promotion" videos
+    trending = Invidious::PaidPromotion.mark(trending)
 
     templated "feeds/trending"
   end
@@ -97,6 +101,10 @@ module Invidious::Routes::Feeds
     page ||= 1
 
     videos, notifications = Invidious::User::Users.get_subscription_feed(user, max_results, page)
+
+    # zeus: tag "Includes paid promotion" videos (notifications are a
+    # subset of the same channel_videos rows)
+    env.set "paid_promotion_ids", Invidious::PaidPromotion.flagged_ids(videos + notifications)
 
     if CONFIG.enable_user_notifications
       # "updated" here is used for delivering new notifications, so if
