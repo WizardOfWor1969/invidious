@@ -15,13 +15,14 @@ module Invidious::Routes::Misc
       if user
         env.redirect "/feed/subscriptions"
       else
-        env.redirect "/feed/popular"
+        # These feeds need an account, so send visitors to sign in instead of an unrelated feed
+        env.redirect "/login"
       end
     when "Playlists"
       if user
         env.redirect "/feed/playlists"
       else
-        env.redirect "/feed/popular"
+        env.redirect "/login"
       end
     else
       templated "search_homepage", navbar_search: false
